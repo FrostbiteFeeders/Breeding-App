@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Breeding Room Summary Daily Log</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0d0f0e;
+    --surface: #151917;
+    --surface2: #1c2120;
+    --surface3: #232a28;
+    --border: #2a3532;
+    --accent: #4ade80;
+    --accent2: #86efac;
+    --accent-dim: rgba(74,222,128,0.12);
+    --text: #e8f0ec;
+    --text-dim: #7a9487;
+    --red: #f87171;
+    --blue: #60a5fa;
+    --yellow: #fbbf24;
+    --purple: #c084fc;
+    --orange: #fb923c;
+    --r1: #4ade80; --r2: #60a5fa; --r3: #fb923c;
+    --r4: #c084fc; --r5: #fbbf24; --r6: #f87171;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Syne', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ── HEADER ── */
+  .dash-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px 0;
+    position: sticky; top: 0; z-index: 50;
+  }
+  .header-top {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px;
+  }
+  .logo { font-size: 1.1rem; font-weight: 800; letter-spacing: -0.3px; color: var(--accent); line-height: 1.2; }
+  .logo-sub { color: var(--text-dim); font-weight: 400; font-size: 0.72rem; display: block; margin-top: 1px; font-family: 'DM Mono', monospace; letter-spacing: 1px; text-transform: uppercase; }
+
+  .header-actions { display: flex; gap: 8px; }
+
+  /* Rack tabs */
+  .rack-tabs {
+    display: flex; gap: 0; overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .rack-tabs::-webkit-scrollbar { display: none; }
+
+  .rack-tab {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.82rem;
+    padding: 10px 20px;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: all 0.15s;
+    white-space: nowrap;
+    position: relative;
+  }
+  .rack-tab:hover { color: var(--text); }
+  .rack-tab.active { color: var(--text); border-bottom-color: var(--rack-color, var(--accent)); }
+  .rack-tab .tab-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    background: var(--surface2);
+    padding: 1px 5px;
+    border-radius: 4px;
+    margin-left: 6px;
+    color: var(--text-dim);
+  }
+
+  /* ── DASH BODY ── */
+  .dash-body { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--text-dim); margin-bottom: 12px;
+  }
+
+  /* Room summary */
+  .room-summary {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px 22px; margin-bottom: 22px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(110px,1fr)); gap: 16px;
+  }
+  .summary-stat { text-align: center; }
+  .summary-stat .val { font-size: 1.8rem; font-weight: 800; line-height: 1; margin-bottom: 3px; }
+  .summary-stat .lbl { font-family: 'DM Mono', monospace; font-size: 0.6rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); }
+
+  /* Rack header strip */
+  .rack-section-header {
+    display: flex; align-items: center; gap: 14px; margin-bottom: 16px;
+  }
+  .rack-badge {
+    font-family: 'DM Mono', monospace; font-weight: 500;
+    font-size: 0.75rem; padding: 5px 14px; border-radius: 20px;
+    border: 2px solid var(--rack-color, var(--accent));
+    color: var(--rack-color, var(--accent));
+    background: rgba(74,222,128,0.08);
+  }
+  .rack-section-title { font-size: 1rem; font-weight: 700; }
+  .rack-section-sub { font-size: 0.75rem; color: var(--text-dim); margin-top: 1px; }
+
+  /* Rack summary row */
+  .rack-summary-row {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 18px; margin-bottom: 16px;
+    display: flex; gap: 24px; overflow-x: auto; align-items: center;
+  }
+  .rs-stat { text-align: center; white-space: nowrap; }
+  .rs-stat .rv { font-size: 1.1rem; font-weight: 800; }
+  .rs-stat .rl { font-family: 'DM Mono', monospace; font-size: 0.58rem; letter-spacing: 1px; text-transform: uppercase; color: var(--text-dim); }
+
+  /* Bin grid */
+  .bin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px; margin-bottom: 32px;
+  }
+
+  .bin-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 13px;
+    cursor: pointer; transition: all 0.15s; position: relative; overflow: hidden;
+  }
+  .bin-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--rack-color, var(--accent)); opacity: 0; transition: opacity 0.15s;
+  }
+  .bin-card:hover { border-color: var(--rack-color, var(--accent)); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(74,222,128,0.08); }
+  .bin-card:hover::before { opacity: 1; }
+
+  .bin-card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .bin-code { font-family: 'DM Mono', monospace; font-size: 0.85rem; font-weight: 500; color: var(--rack-color, var(--accent)); }
+  .bin-species-label { font-size: 0.68rem; color: var(--text-dim); margin-top: 2px; }
+
+  .qr-thumb {
+    width: 38px; height: 38px; background: white; border-radius: 5px;
+    display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;
+  }
+  .qr-thumb canvas, .qr-thumb img { width: 38px !important; height: 38px !important; }
+
+  .bin-mini-stats {
+    display: grid; grid-template-columns: repeat(3,1fr); gap: 5px;
+  }
+  .bms { background: var(--surface2); border-radius: 6px; padding: 5px 6px; text-align: center; }
+  .bms .n { font-size: 1rem; font-weight: 800; line-height: 1; }
+  .bms .l { font-family: 'DM Mono', monospace; font-size: 0.52rem; letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-dim); margin-top: 1px; }
+
+  .bin-card-footer {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border);
+  }
+  .bin-updated { font-family: 'DM Mono', monospace; font-size: 0.58rem; color: var(--text-dim); }
+
+  /* Buttons */
+  .btn {
+    font-family: 'Syne', sans-serif; font-weight: 600; font-size: 0.8rem;
+    padding: 8px 16px; border-radius: 8px; border: none; cursor: pointer;
+    transition: all 0.15s; letter-spacing: 0.3px;
+  }
+  .btn-sm { font-family: 'Syne', sans-serif; font-weight: 600; font-size: 0.68rem; padding: 4px 10px; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; }
+  .btn-primary { background: var(--accent); color: #0d0f0e; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-ghost { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger { background: rgba(248,113,113,0.15); color: var(--red); border: 1px solid rgba(248,113,113,0.3); }
+  .btn-danger:hover { background: rgba(248,113,113,0.25); }
+
+  /* ── BIN DETAIL ── */
+  #view-bin { min-height: 100vh; }
+  .bin-detail-header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 14px 24px; display: flex; align-items: center; gap: 12px;
+    position: sticky; top: 0; z-index: 50;
+  }
+  .back-btn { background: transparent; border: none; cursor: pointer; color: var(--text-dim); font-size: 1.3rem; line-height: 1; transition: color 0.15s; }
+  .back-btn:hover { color: var(--accent); }
+  .detail-title { flex: 1; }
+  .detail-title h2 { font-size: 1.05rem; font-weight: 700; }
+  .detail-title p { font-size: 0.72rem; color: var(--text-dim); font-family: 'DM Mono', monospace; }
+
+  .bin-detail-body { padding: 20px 24px; max-width: 800px; margin: 0 auto; }
+
+  .stats-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 20px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; text-align: center; }
+  .stat-card .big { font-size: 2rem; font-weight: 800; line-height: 1; margin-bottom: 4px; }
+  .stat-card .label { font-family: 'DM Mono', monospace; font-size: 0.6rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); }
+
+  .action-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; margin-bottom: 22px; }
+  .action-btn {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px; cursor: pointer; transition: all 0.15s;
+    display: flex; align-items: center; gap: 10px;
+    font-family: 'Syne', sans-serif; color: var(--text);
+  }
+  .action-btn:hover { border-color: currentColor; transform: translateY(-1px); }
+  .action-icon { width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+  .action-title { font-size: 0.83rem; font-weight: 700; }
+  .action-sub { font-size: 0.68rem; color: var(--text-dim); margin-top: 1px; }
+
+  .qr-section {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px; margin-bottom: 20px; display: flex; gap: 18px; align-items: center;
+  }
+  .qr-large { width: 110px; height: 110px; background: white; border-radius: 10px; padding: 5px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .qr-large canvas, .qr-large img { width: 100px !important; height: 100px !important; }
+  .qr-info h3 { font-size: 0.9rem; font-weight: 700; margin-bottom: 5px; }
+  .qr-info p { font-size: 0.75rem; color: var(--text-dim); line-height: 1.5; margin-bottom: 10px; }
+
+  .log-list { display: flex; flex-direction: column; gap: 7px; }
+  .log-entry { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 10px 14px; display: flex; gap: 10px; align-items: flex-start; }
+  .log-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+  .log-content { flex: 1; }
+  .log-action { font-size: 0.83rem; font-weight: 600; }
+  .log-note { font-size: 0.72rem; color: var(--text-dim); margin-top: 2px; }
+  .log-time { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--text-dim); white-space: nowrap; }
+
+  /* ── PRINT ── */
+  #view-print { background: white; min-height: 100vh; }
+  .print-header { background: #0d0f0e; color: white; padding: 12px 24px; display: flex; align-items: center; gap: 12px; }
+  .print-label {
+    width: 320px; margin: 30px auto; background: white; border: 2px solid #1a1a1a;
+    border-radius: 10px; padding: 18px; font-family: 'Syne', sans-serif; color: #0d0f0e;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.1);
+  }
+  .label-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+  .label-name { font-size: 1.15rem; font-weight: 800; }
+  .label-id { font-family: 'DM Mono', monospace; font-size: 0.62rem; color: #555; margin-top: 2px; }
+  .label-species { font-size: 0.78rem; color: #444; margin-top: 2px; }
+  .label-qr { width: 88px; height: 88px; flex-shrink: 0; }
+  .label-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; margin-bottom: 12px; }
+  .label-stat { background: #f5f5f5; border-radius: 6px; padding: 5px 6px; text-align: center; }
+  .label-stat .ln { font-size: 1.05rem; font-weight: 800; }
+  .label-stat .ll { font-family: 'DM Mono', monospace; font-size: 0.53rem; letter-spacing: 1px; text-transform: uppercase; color: #666; }
+  .label-footer { border-top: 1px solid #e0e0e0; padding-top: 8px; display: flex; justify-content: space-between; font-family: 'DM Mono', monospace; font-size: 0.58rem; color: #888; }
+  .print-instruction { text-align: center; color: #555; font-size: 0.83rem; margin-bottom: 24px; }
+  @media print {
+    .print-header, .print-instruction, .btn { display: none !important; }
+    .print-label { margin: 8px auto; box-shadow: none; }
+    body { background: white; }
+  }
+
+  /* ── MODALS ── */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 26px; width: 100%; max-width: 430px; max-height: 90vh; overflow-y: auto; }
+  .modal h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 18px; }
+  .form-row { margin-bottom: 14px; }
+  .form-label { font-family: 'DM Mono', monospace; font-size: 0.62rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 5px; display: block; }
+  .form-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 13px; color: var(--text); font-family: 'Syne', sans-serif; font-size: 0.88rem; outline: none; transition: border-color 0.15s; }
+  .form-input:focus { border-color: var(--accent); }
+  .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 18px; justify-content: flex-end; }
+
+  .counter-row { display: flex; align-items: center; justify-content: space-between; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; margin-bottom: 9px; }
+  .counter-label { font-size: 0.86rem; font-weight: 600; }
+  .counter-sub { font-size: 0.7rem; color: var(--text-dim); }
+  .counter-controls { display: flex; align-items: center; gap: 9px; }
+  .counter-val { font-size: 1.15rem; font-weight: 800; min-width: 30px; text-align: center; }
+  .cnt-btn { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.12s; font-family: monospace; }
+  .cnt-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .toast { position: fixed; bottom: 22px; right: 22px; background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; padding: 11px 16px; color: var(--text); font-size: 0.83rem; font-weight: 600; z-index: 999; transform: translateY(70px); opacity: 0; transition: all 0.22s; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  .empty { text-align: center; padding: 40px 20px; color: var(--text-dim); }
+  .empty .e-icon { font-size: 2.5rem; margin-bottom: 10px; opacity: 0.4; }
+  .empty p { font-size: 0.85rem; }
+
+  @media (max-width: 600px) {
+    .stats-row { grid-template-columns: repeat(2,1fr); }
+    .action-grid { grid-template-columns: 1fr; }
+    .bin-grid { grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); }
+    .room-summary { grid-template-columns: repeat(3,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== DASHBOARD ===== -->
+<div id="view-dashboard" class="view active">
+  <div class="dash-header">
+    <div class="header-top">
+      <div>
+        <div class="logo">Breeding Room Summary Daily Log
+          <span class="logo-sub">6 Racks · 360 Bins</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-ghost" style="font-size:0.75rem;padding:7px 14px" onclick="exportCSV()">↓ Export</button>
+      </div>
+    </div>
+    <div class="rack-tabs" id="rack-tabs"></div>
+  </div>
+
+  <div class="dash-body">
+    <div class="section-label">Room Totals — All Racks</div>
+    <div class="room-summary" id="room-summary"></div>
+    <div id="rack-view"></div>
+  </div>
+</div>
+
+<!-- ===== BIN DETAIL ===== -->
+<div id="view-bin" class="view">
+  <div class="bin-detail-header">
+    <button class="back-btn" onclick="showDashboard()">←</button>
+    <div class="detail-title">
+      <h2 id="detail-bin-name">—</h2>
+      <p id="detail-bin-id">—</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-ghost btn-sm" onclick="showPrint()">🖨 Label</button>
+      <button class="btn btn-danger btn-sm" onclick="confirmDeleteBin()">✕</button>
+    </div>
+  </div>
+  <div class="bin-detail-body">
+    <div class="qr-section">
+      <div class="qr-large" id="detail-qr"></div>
+      <div class="qr-info">
+        <h3>Rack QR Code</h3>
+        <p>Print and place above the bin on the rack. Scanning opens this bin's tracking page directly.</p>
+        <button class="btn btn-primary btn-sm" onclick="showPrint()">Print Label</button>
+      </div>
+    </div>
+    <div class="section-label">Current Counts</div>
+    <div class="stats-row" id="detail-stats"></div>
+    <div class="section-label">Log an Event</div>
+    <div class="action-grid">
+      <button class="action-btn" style="color:var(--blue)" onclick="openLogModal('add')">
+        <div class="action-icon" style="background:rgba(96,165,250,0.15)">➕</div>
+        <div><div class="action-title">Add Animals</div><div class="action-sub">Males or females added</div></div>
+      </button>
+      <button class="action-btn" style="color:var(--red)" onclick="openLogModal('death')">
+        <div class="action-icon" style="background:rgba(248,113,113,0.15)">💀</div>
+        <div><div class="action-title">Record Deaths</div><div class="action-sub">Mark animals that died</div></div>
+      </button>
+      <button class="action-btn" style="color:var(--purple)" onclick="openLogModal('pull')">
+        <div class="action-icon" style="background:rgba(192,132,252,0.15)">↗️</div>
+        <div><div class="action-title">Pull Females</div><div class="action-sub">Remove females from bin</div></div>
+      </button>
+      <button class="action-btn" style="color:var(--yellow)" onclick="openLogModal('pinkies')">
+        <div class="action-icon" style="background:rgba(251,191,36,0.15)">🐣</div>
+        <div><div class="action-title">Log Pinkies</div><div class="action-sub">New pinkies found</div></div>
+      </button>
+    </div>
+    <div class="section-label">Event Log</div>
+    <div class="log-list" id="detail-log"></div>
+  </div>
+</div>
+
+<!-- ===== PRINT ===== -->
+<div id="view-print" class="view">
+  <div class="print-header">
+    <button class="back-btn" style="color:white" onclick="showBinDetail(currentBinId)">← Back</button>
+    <span style="font-family:'Syne',sans-serif;font-weight:700">Print Rack Label</span>
+    <button class="btn btn-primary btn-sm" style="margin-left:auto" onclick="window.print()">🖨 Print</button>
+  </div>
+  <div class="print-instruction">Trim and laminate. Place above the bin on the rack.</div>
+  <div class="print-label" id="print-label-content"></div>
+</div>
+
+<!-- ── MODALS ── -->
+<div class="modal-overlay" id="modal-log">
+  <div class="modal">
+    <h3 id="log-modal-title">Log Event</h3>
+    <div id="log-modal-body"></div>
+    <div class="form-row">
+      <label class="form-label">Notes (optional)</label>
+      <input class="form-input" id="log-notes" placeholder="Any details…" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-log')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitLog()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONSTANTS ──
+const NUM_RACKS = 6;
+const BINS_PER_RACK = 60;
+const RACK_COLORS = ['#4ade80','#60a5fa','#fb923c','#c084fc','#fbbf24','#f87171'];
+
+// ── DATA ──
+let data = JSON.parse(localStorage.getItem('breedingRoom_v2') || 'null') || { bins: {} };
+let currentBinId = null;
+let currentLogType = null;
+let logCounters = {};
+let activeRack = 1;
+
+// Build bin ID: R1B1 … R6B60
+function binId(rack, bin) { return `R${rack}B${bin}`; }
+
+// Init missing bins
+function initBins() {
+  let changed = false;
+  for (let r = 1; r <= NUM_RACKS; r++) {
+    for (let b = 1; b <= BINS_PER_RACK; b++) {
+      const id = binId(r, b);
+      if (!data.bins[id]) {
+        data.bins[id] = {
+          id, rack: r, binNum: b,
+          species: '',
+          males: 0, females: 0, pulledFemales: 0, pinkies: 0, deaths: 0,
+          lastUpdated: null, log: []
+        };
+        changed = true;
+      }
+    }
+  }
+  if (changed) save();
+}
+
+function save() { localStorage.setItem('breedingRoom_v2', JSON.stringify(data)); }
+
+function getBin(id) { return data.bins[id]; }
+
+function now() {
+  return new Date().toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+
+// ── ROOM SUMMARY ──
+function renderSummary() {
+  let males=0,females=0,pulledF=0,pinkies=0,deaths=0,active=0;
+  Object.values(data.bins).forEach(b => {
+    males += b.males; females += b.females; pulledF += b.pulledFemales;
+    pinkies += b.pinkies; deaths += b.deaths;
+    if (b.males+b.females > 0) active++;
+  });
+  document.getElementById('room-summary').innerHTML = `
+    <div class="summary-stat"><div class="val" style="color:var(--blue)">${males}</div><div class="lbl">Males</div></div>
+    <div class="summary-stat"><div class="val" style="color:var(--orange)">${females}</div><div class="lbl">Females</div></div>
+    <div class="summary-stat"><div class="val" style="color:var(--purple)">${pulledF}</div><div class="lbl">Pulled ♀</div></div>
+    <div class="summary-stat"><div class="val" style="color:var(--yellow)">${pinkies}</div><div class="lbl">Pinkies</div></div>
+    <div class="summary-stat"><div class="val" style="color:var(--red)">${deaths}</div><div class="lbl">Deaths</div></div>
+    <div class="summary-stat"><div class="val" style="color:var(--accent)">${active}</div><div class="lbl">Active Bins</div></div>
+    <div class="summary-stat"><div class="val" style="color:var(--text-dim)">${NUM_RACKS * BINS_PER_RACK}</div><div class="lbl">Total Bins</div></div>
+  `;
+}
+
+// ── RACK TABS ──
+function renderTabs() {
+  const tabs = document.getElementById('rack-tabs');
+  tabs.innerHTML = '';
+  for (let r = 1; r <= NUM_RACKS; r++) {
+    const col = RACK_COLORS[r-1];
+    // count active bins in this rack
+    let active = 0;
+    for (let b = 1; b <= BINS_PER_RACK; b++) {
+      const bin = data.bins[binId(r,b)];
+      if (bin && (bin.males+bin.females) > 0) active++;
+    }
+    const btn = document.createElement('button');
+    btn.className = 'rack-tab' + (r === activeRack ? ' active' : '');
+    btn.style.setProperty('--rack-color', col);
+    btn.innerHTML = `Rack ${r} <span class="tab-count">${active}</span>`;
+    btn.onclick = () => { activeRack = r; renderTabs(); renderRackView(); };
+    tabs.appendChild(btn);
+  }
+}
+
+// ── RACK VIEW ──
+function renderRackView() {
+  const r = activeRack;
+  const col = RACK_COLORS[r-1];
+  const container = document.getElementById('rack-view');
+
+  // rack totals
+  let rm=0,rf=0,rp=0,rpink=0,rd=0;
+  for (let b=1; b<=BINS_PER_RACK; b++) {
+    const bin = data.bins[binId(r,b)];
+    rm+=bin.males; rf+=bin.females; rp+=bin.pulledFemales; rpink+=bin.pinkies; rd+=bin.deaths;
+  }
+
+  let html = `
+    <div class="rack-section-header">
+      <div class="rack-badge" style="--rack-color:${col}">RACK ${r}</div>
+      <div>
+        <div class="rack-section-title">Rack ${r} — Bins R${r}B1 to R${r}B60</div>
+        <div class="rack-section-sub">60 bins · ${rm+rf} animals total</div>
+      </div>
+    </div>
+    <div class="rack-summary-row">
+      <div class="rs-stat"><div class="rv" style="color:var(--blue)">${rm}</div><div class="rl">Males</div></div>
+      <div class="rs-stat"><div class="rv" style="color:var(--orange)">${rf}</div><div class="rl">Females</div></div>
+      <div class="rs-stat"><div class="rv" style="color:var(--purple)">${rp}</div><div class="rl">Pulled ♀</div></div>
+      <div class="rs-stat"><div class="rv" style="color:var(--yellow)">${rpink}</div><div class="rl">Pinkies</div></div>
+      <div class="rs-stat"><div class="rv" style="color:var(--red)">${rd}</div><div class="rl">Deaths</div></div>
+    </div>
+    <div class="bin-grid" id="rack-${r}-grid">
+  `;
+
+  for (let b = 1; b <= BINS_PER_RACK; b++) {
+    const bin = data.bins[binId(r, b)];
+    const hasData = bin.males + bin.females > 0;
+    const cardOpacity = hasData ? '1' : '0.5';
+    html += `
+      <div class="bin-card" style="--rack-color:${col};opacity:${cardOpacity}" onclick="showBinDetail('${bin.id}')">
+        <div class="bin-card-top">
+          <div>
+            <div class="bin-code" style="color:${col}">${bin.id}</div>
+            <div class="bin-species-label">${bin.species || 'Empty'}</div>
+          </div>
+          <div class="qr-thumb" id="qt-${bin.id}"></div>
+        </div>
+        <div class="bin-mini-stats">
+          <div class="bms"><div class="n" style="color:var(--blue)">${bin.males}</div><div class="l">♂</div></div>
+          <div class="bms"><div class="n" style="color:var(--orange)">${bin.females}</div><div class="l">♀</div></div>
+          <div class="bms"><div class="n" style="color:var(--yellow)">${bin.pinkies}</div><div class="l">🐣</div></div>
+          <div class="bms"><div class="n" style="color:var(--purple)">${bin.pulledFemales}</div><div class="l">Pull</div></div>
+          <div class="bms"><div class="n" style="color:var(--red)">${bin.deaths}</div><div class="l">✝</div></div>
+          <div class="bms"><div class="n" style="color:var(--accent)">${bin.males+bin.females}</div><div class="l">Tot</div></div>
+        </div>
+        <div class="bin-card-footer">
+          <span class="bin-updated">${bin.lastUpdated || 'No logs'}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  html += `</div>`;
+  container.innerHTML = html;
+
+  // Render QR codes — only for visible bins with data to keep it fast
+  for (let b = 1; b <= BINS_PER_RACK; b++) {
+    const bin = data.bins[binId(r, b)];
+    if (bin.males + bin.females > 0) {
+      setTimeout(() => {
+        const el = document.getElementById('qt-'+bin.id);
+        if (el) makeQR(el, location.href + '#' + bin.id, 38);
+      }, b * 8);
+    }
+  }
+}
+
+// ── BIN DETAIL ──
+function showBinDetail(id) {
+  currentBinId = id;
+  const bin = getBin(id);
+  if (!bin) return;
+
+  document.getElementById('detail-bin-name').textContent = bin.id;
+  document.getElementById('detail-bin-id').textContent =
+    `Rack ${bin.rack} · Bin ${bin.binNum}` + (bin.species ? ` · ${bin.species}` : '');
+
+  const qrEl = document.getElementById('detail-qr');
+  qrEl.innerHTML = '';
+  setTimeout(() => makeQR(qrEl, location.href + '#' + bin.id, 100), 60);
+
+  document.getElementById('detail-stats').innerHTML = `
+    <div class="stat-card"><div class="big" style="color:var(--blue)">${bin.males}</div><div class="label">Males</div></div>
+    <div class="stat-card"><div class="big" style="color:var(--orange)">${bin.females}</div><div class="label">Females</div></div>
+    <div class="stat-card"><div class="big" style="color:var(--purple)">${bin.pulledFemales}</div><div class="label">Pulled ♀</div></div>
+    <div class="stat-card"><div class="big" style="color:var(--yellow)">${bin.pinkies}</div><div class="label">Pinkies</div></div>
+    <div class="stat-card"><div class="big" style="color:var(--red)">${bin.deaths}</div><div class="label">Deaths</div></div>
+    <div class="stat-card"><div class="big" style="color:var(--accent)">${bin.males+bin.females}</div><div class="label">Total</div></div>
+  `;
+
+  renderLog(bin);
+  showView('view-bin');
+}
+
+function renderLog(bin) {
+  const el = document.getElementById('detail-log');
+  if (!bin.log || bin.log.length === 0) {
+    el.innerHTML = '<div class="empty"><div class="e-icon">📋</div><p>No events logged yet</p></div>';
+    return;
+  }
+  const colors = {add:'var(--blue)',death:'var(--red)',pull:'var(--purple)',pinkies:'var(--yellow)',setup:'var(--accent)'};
+  el.innerHTML = [...bin.log].reverse().map(e => `
+    <div class="log-entry">
+      <div class="log-dot" style="background:${colors[e.type]||'var(--text-dim)'}"></div>
+      <div class="log-content">
+        <div class="log-action">${e.action}</div>
+        ${e.note ? `<div class="log-note">${e.note}</div>` : ''}
+      </div>
+      <div class="log-time">${e.time}</div>
+    </div>
+  `).join('');
+}
+
+// ── LOG ──
+const LOG_CONFIGS = {
+  add: { title:'Add Animals', fields:[
+    {key:'males',label:'Males Added',color:'var(--blue)',sub:'Number of males entering bin'},
+    {key:'females',label:'Females Added',color:'var(--orange)',sub:'Number of females entering bin'}
+  ]},
+  death: { title:'Record Deaths', fields:[
+    {key:'maleDeath',label:'Male Deaths',color:'var(--red)',sub:'Males that died'},
+    {key:'femaleDeath',label:'Female Deaths',color:'var(--red)',sub:'Females that died'}
+  ]},
+  pull: { title:'Pull Females', fields:[
+    {key:'pullFemales',label:'Females Pulled',color:'var(--purple)',sub:'Females removed from bin'}
+  ]},
+  pinkies: { title:'Log Pinkies Found', fields:[
+    {key:'newPinkies',label:'Pinkies Found',color:'var(--yellow)',sub:'New pinkies discovered'}
+  ]}
+};
+
+function openLogModal(type) {
+  currentLogType = type;
+  const cfg = LOG_CONFIGS[type];
+  const bin = getBin(currentBinId);
+  document.getElementById('log-modal-title').textContent = cfg.title + ' — ' + bin.id;
+  document.getElementById('log-notes').value = '';
+  logCounters = {};
+  cfg.fields.forEach(f => logCounters[f.key] = 0);
+  document.getElementById('log-modal-body').innerHTML = cfg.fields.map(f => `
+    <div class="counter-row">
+      <div>
+        <div class="counter-label" style="color:${f.color}">${f.label}</div>
+        <div class="counter-sub">${f.sub}</div>
+      </div>
+      <div class="counter-controls">
+        <button class="cnt-btn" onclick="adjustCounter('${f.key}',-1)">−</button>
+        <div class="counter-val" id="cnt-${f.key}">0</div>
+        <button class="cnt-btn" onclick="adjustCounter('${f.key}',1)">+</button>
+      </div>
+    </div>
+  `).join('') + `
+    <div class="form-row" style="margin-bottom:0;margin-top:4px">
+      <label class="form-label">Species / Notes (optional)</label>
+      <input class="form-input" id="bin-species-update" placeholder="e.g. Fancy Rats, Mice, Gerbils…" value="${bin.species||''}" />
+    </div>
+  `;
+  openModal('modal-log');
+}
+
+function adjustCounter(key, delta) {
+  logCounters[key] = Math.max(0, (logCounters[key]||0) + delta);
+  document.getElementById('cnt-'+key).textContent = logCounters[key];
+}
+
+function submitLog() {
+  const bin = getBin(currentBinId);
+  const notes = document.getElementById('log-notes').value.trim();
+  const speciesField = document.getElementById('bin-species-update');
+  if (speciesField && speciesField.value.trim()) bin.species = speciesField.value.trim();
+
+  let parts = [], changed = false;
+
+  if (currentLogType === 'add') {
+    const m=logCounters.males||0, f=logCounters.females||0;
+    if (m>0){bin.males+=m;parts.push(`+${m}M`);changed=true;}
+    if (f>0){bin.females+=f;parts.push(`+${f}F`);changed=true;}
+  } else if (currentLogType === 'death') {
+    const m=logCounters.maleDeath||0, f=logCounters.femaleDeath||0;
+    if (m>0){bin.males=Math.max(0,bin.males-m);bin.deaths+=m;parts.push(`${m} male death${m>1?'s':''}`);changed=true;}
+    if (f>0){bin.females=Math.max(0,bin.females-f);bin.deaths+=f;parts.push(`${f} female death${f>1?'s':''}`);changed=true;}
+  } else if (currentLogType === 'pull') {
+    const p=logCounters.pullFemales||0;
+    if (p>0){bin.females=Math.max(0,bin.females-p);bin.pulledFemales+=p;parts.push(`${p}F pulled`);changed=true;}
+  } else if (currentLogType === 'pinkies') {
+    const p=logCounters.newPinkies||0;
+    if (p>0){bin.pinkies+=p;parts.push(`${p} pinkies found`);changed=true;}
+  }
+
+  if (speciesField && speciesField.value.trim()) changed = true;
+  if (!changed) { closeModal('modal-log'); return; }
+
+  bin.lastUpdated = now();
+  if (parts.length > 0) {
+    bin.log.push({ type:currentLogType, action:parts.join(', '), note:notes||null, time:now() });
+  }
+
+  save();
+  closeModal('modal-log');
+  showBinDetail(currentBinId);
+  renderSummary();
+  toast('Saved ✓');
+}
+
+// ── DELETE ──
+function confirmDeleteBin() {
+  const bin = getBin(currentBinId);
+  if (!confirm(`Reset ${bin.id}? This clears all counts and logs.`)) return;
+  data.bins[currentBinId] = {
+    id: bin.id, rack: bin.rack, binNum: bin.binNum,
+    species:'', males:0, females:0, pulledFemales:0, pinkies:0, deaths:0,
+    lastUpdated:null, log:[]
+  };
+  save();
+  showBinDetail(currentBinId);
+  toast('Bin reset');
+}
+
+// ── PRINT ──
+function showPrint() {
+  const bin = getBin(currentBinId);
+  if (!bin) return;
+  const col = RACK_COLORS[bin.rack-1];
+  document.getElementById('print-label-content').innerHTML = `
+    <div class="label-top">
+      <div>
+        <div class="label-name" style="color:${col}">${bin.id}</div>
+        <div class="label-id">Rack ${bin.rack} · Bin ${bin.binNum}</div>
+        <div class="label-species">${bin.species || 'Breeding Bin'}</div>
+      </div>
+      <div class="label-qr" id="label-qr-render"></div>
+    </div>
+    <div class="label-stats">
+      <div class="label-stat"><div class="ln">${bin.males}</div><div class="ll">Males</div></div>
+      <div class="label-stat"><div class="ln">${bin.females}</div><div class="ll">Females</div></div>
+      <div class="label-stat"><div class="ln">${bin.pulledFemales}</div><div class="ll">Pulled ♀</div></div>
+      <div class="label-stat"><div class="ln">${bin.pinkies}</div><div class="ll">Pinkies</div></div>
+      <div class="label-stat"><div class="ln">${bin.deaths}</div><div class="ll">Deaths</div></div>
+      <div class="label-stat"><div class="ln">${bin.males+bin.females}</div><div class="ll">Total</div></div>
+    </div>
+    <div class="label-footer">
+      <span>${bin.id}</span>
+      <span>Breeding Room Daily Log</span>
+      <span>${bin.lastUpdated||'—'}</span>
+    </div>
+  `;
+  showView('view-print');
+  setTimeout(() => {
+    const el = document.getElementById('label-qr-render');
+    if (el) makeQR(el, location.href + '#' + bin.id, 88);
+  }, 80);
+}
+
+// ── EXPORT CSV ──
+function exportCSV() {
+  let rows = ['Bin ID,Rack,Bin #,Species,Males,Females,Pulled Females,Pinkies,Deaths,Total,Last Updated'];
+  Object.values(data.bins).forEach(b => {
+    rows.push([b.id,b.rack,b.binNum,b.species||'',b.males,b.females,b.pulledFemales,b.pinkies,b.deaths,b.males+b.females,b.lastUpdated||''].join(','));
+  });
+  const blob = new Blob([rows.join('\n')], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'breeding-room-' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+}
+
+// ── QR ──
+function makeQR(el, text, size) {
+  el.innerHTML = '';
+  try {
+    new QRCode(el, { text, width:size, height:size, correctLevel: QRCode.CorrectLevel.M });
+  } catch(e) {
+    el.innerHTML = `<div style="width:${size}px;height:${size}px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:8px;color:#666">QR</div>`;
+  }
+}
+
+// ── VIEWS ──
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+function showDashboard() {
+  renderSummary(); renderTabs(); renderRackView();
+  showView('view-dashboard');
+}
+
+// ── MODALS ──
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target===o) o.classList.remove('open'); });
+});
+
+// ── TOAST ──
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── HASH ROUTING ──
+function checkHash() {
+  const hash = location.hash.slice(1);
+  if (hash && data.bins[hash]) { showBinDetail(hash); return; }
+  showDashboard();
+}
+
+// ── INIT ──
+initBins();
+checkHash();
+window.addEventListener('hashchange', checkHash);
+</script>
+</body>
+</html>

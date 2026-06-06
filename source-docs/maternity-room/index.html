@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maternity Room Summary Daily Log</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0e0d0f;
+    --surface: #17151a;
+    --surface2: #1e1b22;
+    --surface3: #252229;
+    --border: #312d3a;
+    --text: #f0ecf5;
+    --text-dim: #8a7f96;
+    --accent: #e879f9;
+    --accent2: #f0abfc;
+    --accent-dim: rgba(232,121,249,0.1);
+
+    /* bin type colors */
+    --c10s: #f472b6;   /* pink — 10S small bins */
+    --c55s: #a78bfa;   /* violet — 55S medium */
+    --c50s: #34d399;   /* emerald — 50S large */
+
+    --red: #f87171;
+    --blue: #60a5fa;
+    --yellow: #fbbf24;
+    --orange: #fb923c;
+    --green: #4ade80;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Syne', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ── HEADER ── */
+  .dash-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px 0;
+    position: sticky; top: 0; z-index: 50;
+  }
+  .header-top {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px;
+  }
+  .logo { font-size: 1.05rem; font-weight: 800; letter-spacing: -0.3px; color: var(--accent); line-height: 1.2; }
+  .logo-sub { color: var(--text-dim); font-weight: 400; font-size: 0.7rem; display: block; margin-top: 2px; font-family: 'DM Mono', monospace; letter-spacing: 1px; text-transform: uppercase; }
+
+  /* Type tabs */
+  .type-tabs { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; }
+  .type-tabs::-webkit-scrollbar { display: none; }
+
+  .type-tab {
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.82rem;
+    padding: 10px 22px; border: none; background: transparent; color: var(--text-dim);
+    cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.15s; white-space: nowrap;
+  }
+  .type-tab:hover { color: var(--text); }
+  .type-tab.active { color: var(--text); border-bottom-color: var(--tab-color, var(--accent)); }
+  .type-tab .tab-pill {
+    font-family: 'DM Mono', monospace; font-size: 0.58rem;
+    background: var(--surface2); padding: 1px 6px; border-radius: 4px; margin-left: 6px; color: var(--text-dim);
+  }
+
+  /* ── BODY ── */
+  .dash-body { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+
+  .section-label {
+    font-family: 'DM Mono', monospace; font-size: 0.62rem;
+    letter-spacing: 2px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 12px;
+  }
+
+  /* Room summary */
+  .room-summary {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px 22px; margin-bottom: 22px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr)); gap: 16px;
+  }
+  .summary-stat { text-align: center; }
+  .summary-stat .val { font-size: 1.8rem; font-weight: 800; line-height: 1; margin-bottom: 3px; }
+  .summary-stat .lbl { font-family: 'DM Mono', monospace; font-size: 0.6rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); }
+
+  /* Rack tabs within type */
+  .rack-subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .rack-subtab {
+    font-family: 'DM Mono', monospace; font-size: 0.72rem; font-weight: 500;
+    padding: 5px 14px; border-radius: 20px; cursor: pointer; transition: all 0.15s;
+    border: 1px solid var(--border); background: transparent; color: var(--text-dim);
+  }
+  .rack-subtab:hover { border-color: var(--rack-color, var(--accent)); color: var(--rack-color, var(--accent)); }
+  .rack-subtab.active {
+    border-color: var(--rack-color, var(--accent));
+    background: rgba(232,121,249,0.1); color: var(--rack-color, var(--accent));
+  }
+
+  /* Rack summary strip */
+  .rack-summary-row {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 18px; margin-bottom: 16px;
+    display: flex; gap: 24px; overflow-x: auto; align-items: center;
+  }
+  .rs-stat { text-align: center; white-space: nowrap; }
+  .rs-stat .rv { font-size: 1.1rem; font-weight: 800; }
+  .rs-stat .rl { font-family: 'DM Mono', monospace; font-size: 0.58rem; letter-spacing: 1px; text-transform: uppercase; color: var(--text-dim); }
+
+  /* Type header */
+  .type-section-header {
+    display: flex; align-items: center; gap: 14px; margin-bottom: 16px;
+  }
+  .type-badge {
+    font-family: 'DM Mono', monospace; font-weight: 500; font-size: 0.78rem;
+    padding: 5px 16px; border-radius: 20px;
+    border: 2px solid var(--type-color, var(--accent));
+    color: var(--type-color, var(--accent));
+  }
+  .type-section-title { font-size: 1rem; font-weight: 700; }
+  .type-section-sub { font-size: 0.73rem; color: var(--text-dim); margin-top: 2px; }
+
+  /* Bin grid */
+  .bin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px,1fr)); gap: 10px; margin-bottom: 28px; }
+
+  .bin-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 13px; cursor: pointer; transition: all 0.15s;
+    position: relative; overflow: hidden;
+  }
+  .bin-card::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:3px;
+    background: var(--rc, var(--accent)); opacity:0; transition: opacity 0.15s;
+  }
+  .bin-card:hover { border-color: var(--rc, var(--accent)); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(168,139,250,0.1); }
+  .bin-card:hover::before { opacity: 1; }
+
+  .bin-card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .bin-code { font-family: 'DM Mono', monospace; font-size: 0.78rem; font-weight: 500; }
+  .bin-species-label { font-size: 0.66rem; color: var(--text-dim); margin-top: 2px; }
+
+  .qr-thumb { width: 38px; height: 38px; background: white; border-radius: 5px; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
+  .qr-thumb canvas, .qr-thumb img { width: 38px !important; height: 38px !important; }
+
+  .bin-mini-stats { display: grid; gap: 5px; }
+  .bin-mini-stats.cols2 { grid-template-columns: repeat(2,1fr); }
+  .bin-mini-stats.cols3 { grid-template-columns: repeat(3,1fr); }
+  .bms { background: var(--surface2); border-radius: 6px; padding: 5px 6px; text-align: center; }
+  .bms .n { font-size: 1rem; font-weight: 800; line-height: 1; }
+  .bms .l { font-family: 'DM Mono', monospace; font-size: 0.52rem; letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-dim); margin-top: 1px; }
+
+  .bin-card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+  .bin-updated { font-family: 'DM Mono', monospace; font-size: 0.58rem; color: var(--text-dim); }
+
+  /* Buttons */
+  .btn { font-family: 'Syne', sans-serif; font-weight: 600; font-size: 0.8rem; padding: 8px 16px; border-radius: 8px; border: none; cursor: pointer; transition: all 0.15s; }
+  .btn-sm { font-family: 'Syne', sans-serif; font-weight: 600; font-size: 0.68rem; padding: 4px 10px; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; }
+  .btn-primary { background: var(--accent); color: #0e0d0f; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-ghost { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger { background: rgba(248,113,113,0.15); color: var(--red); border: 1px solid rgba(248,113,113,0.3); }
+  .btn-danger:hover { background: rgba(248,113,113,0.25); }
+
+  /* ── BIN DETAIL ── */
+  #view-bin { min-height: 100vh; }
+  .bin-detail-header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 14px 24px; display: flex; align-items: center; gap: 12px;
+    position: sticky; top: 0; z-index: 50;
+  }
+  .back-btn { background: transparent; border: none; cursor: pointer; color: var(--text-dim); font-size: 1.3rem; line-height: 1; transition: color 0.15s; padding: 0; }
+  .back-btn:hover { color: var(--accent); }
+  .detail-title { flex: 1; }
+  .detail-title h2 { font-size: 1rem; font-weight: 700; font-family: 'DM Mono', monospace; }
+  .detail-title p { font-size: 0.72rem; color: var(--text-dim); margin-top: 2px; }
+
+  .bin-detail-body { padding: 20px 24px; max-width: 800px; margin: 0 auto; }
+
+  .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px,1fr)); gap: 10px; margin-bottom: 20px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; text-align: center; }
+  .stat-card .big { font-size: 2rem; font-weight: 800; line-height: 1; margin-bottom: 4px; }
+  .stat-card .slabel { font-family: 'DM Mono', monospace; font-size: 0.6rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); }
+
+  .action-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; margin-bottom: 22px; }
+  .action-btn { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 10px; font-family: 'Syne', sans-serif; color: var(--text); }
+  .action-btn:hover { border-color: currentColor; transform: translateY(-1px); }
+  .action-icon { width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+  .action-title { font-size: 0.83rem; font-weight: 700; }
+  .action-sub { font-size: 0.68rem; color: var(--text-dim); margin-top: 1px; }
+
+  .qr-section { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 20px; display: flex; gap: 18px; align-items: center; }
+  .qr-large { width: 110px; height: 110px; background: white; border-radius: 10px; padding: 5px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .qr-large canvas, .qr-large img { width: 100px !important; height: 100px !important; }
+  .qr-info h3 { font-size: 0.9rem; font-weight: 700; margin-bottom: 5px; }
+  .qr-info p { font-size: 0.75rem; color: var(--text-dim); line-height: 1.5; margin-bottom: 10px; }
+
+  .log-list { display: flex; flex-direction: column; gap: 7px; }
+  .log-entry { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 10px 14px; display: flex; gap: 10px; align-items: flex-start; }
+  .log-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+  .log-content { flex: 1; }
+  .log-action { font-size: 0.83rem; font-weight: 600; }
+  .log-note { font-size: 0.72rem; color: var(--text-dim); margin-top: 2px; }
+  .log-time { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--text-dim); white-space: nowrap; }
+
+  /* ── PRINT ── */
+  #view-print { background: white; min-height: 100vh; }
+  .print-header { background: #0e0d0f; color: white; padding: 12px 24px; display: flex; align-items: center; gap: 12px; }
+  .print-label { width: 320px; margin: 30px auto; background: white; border: 2px solid #1a1a1a; border-radius: 10px; padding: 18px; font-family: 'Syne', sans-serif; color: #0e0d0f; box-shadow: 0 8px 28px rgba(0,0,0,0.1); }
+  .label-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+  .label-name { font-size: 1.05rem; font-weight: 800; font-family: 'DM Mono', monospace; }
+  .label-id { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: #555; margin-top: 2px; }
+  .label-type-badge { display: inline-block; font-family: 'DM Mono', monospace; font-size: 0.6rem; font-weight: 500; padding: 2px 8px; border-radius: 4px; margin-top: 4px; }
+  .label-qr { width: 88px; height: 88px; flex-shrink: 0; }
+  .label-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; margin-bottom: 12px; }
+  .label-stat { background: #f5f5f5; border-radius: 6px; padding: 5px 6px; text-align: center; }
+  .label-stat .ln { font-size: 1rem; font-weight: 800; }
+  .label-stat .ll { font-family: 'DM Mono', monospace; font-size: 0.52rem; letter-spacing: 1px; text-transform: uppercase; color: #666; }
+  .label-footer { border-top: 1px solid #e0e0e0; padding-top: 8px; display: flex; justify-content: space-between; font-family: 'DM Mono', monospace; font-size: 0.57rem; color: #888; }
+  .print-instruction { text-align: center; color: #555; font-size: 0.83rem; margin-bottom: 24px; }
+  @media print {
+    .print-header,.print-instruction,.btn { display:none !important; }
+    .print-label { margin:8px auto; box-shadow:none; }
+    body { background:white; }
+  }
+
+  /* ── MODALS ── */
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.78); z-index:200; align-items:center; justify-content:center; padding:20px; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:26px; width:100%; max-width:430px; max-height:90vh; overflow-y:auto; }
+  .modal h3 { font-size:1.05rem; font-weight:700; margin-bottom:18px; }
+  .form-row { margin-bottom:14px; }
+  .form-label { font-family:'DM Mono',monospace; font-size:0.62rem; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-dim); margin-bottom:5px; display:block; }
+  .form-input { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:9px 13px; color:var(--text); font-family:'Syne',sans-serif; font-size:0.88rem; outline:none; transition:border-color 0.15s; }
+  .form-input:focus { border-color:var(--accent); }
+  .modal-actions { display:flex; gap:8px; margin-top:18px; justify-content:flex-end; }
+
+  .counter-row { display:flex; align-items:center; justify-content:space-between; background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:11px 14px; margin-bottom:9px; }
+  .counter-label { font-size:0.86rem; font-weight:600; }
+  .counter-sub { font-size:0.7rem; color:var(--text-dim); }
+  .counter-controls { display:flex; align-items:center; gap:9px; }
+  .counter-val { font-size:1.15rem; font-weight:800; min-width:30px; text-align:center; }
+  .cnt-btn { width:28px; height:28px; border-radius:7px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:1.1rem; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.12s; font-family:monospace; }
+  .cnt-btn:hover { border-color:var(--accent); color:var(--accent); }
+
+  .toast { position:fixed; bottom:22px; right:22px; background:var(--surface); border:1px solid var(--accent); border-radius:10px; padding:11px 16px; color:var(--text); font-size:0.83rem; font-weight:600; z-index:999; transform:translateY(70px); opacity:0; transition:all 0.22s; }
+  .toast.show { transform:translateY(0); opacity:1; }
+
+  .empty { text-align:center; padding:40px 20px; color:var(--text-dim); }
+  .empty .e-icon { font-size:2.5rem; margin-bottom:10px; opacity:0.4; }
+  .empty p { font-size:0.85rem; }
+
+  @media (max-width:600px) {
+    .action-grid { grid-template-columns:1fr; }
+    .bin-grid { grid-template-columns:repeat(auto-fill,minmax(155px,1fr)); }
+    .room-summary { grid-template-columns:repeat(3,1fr); }
+    .stats-row { grid-template-columns:repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== DASHBOARD ===== -->
+<div id="view-dashboard" class="view active">
+  <div class="dash-header">
+    <div class="header-top">
+      <div>
+        <div class="logo">Maternity Room Summary Daily Log
+          <span class="logo-sub">11 Racks · 3 Bin Types · 260 Bins</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" style="font-size:0.74rem;padding:7px 13px" onclick="exportCSV()">↓ Export</button>
+      </div>
+    </div>
+    <div class="type-tabs" id="type-tabs"></div>
+  </div>
+  <div class="dash-body">
+    <div class="section-label">Room Totals — All Racks</div>
+    <div class="room-summary" id="room-summary"></div>
+    <div id="type-view"></div>
+  </div>
+</div>
+
+<!-- ===== BIN DETAIL ===== -->
+<div id="view-bin" class="view">
+  <div class="bin-detail-header">
+    <button class="back-btn" onclick="showDashboard()">←</button>
+    <div class="detail-title">
+      <h2 id="detail-bin-name">—</h2>
+      <p id="detail-bin-id">—</p>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-ghost btn-sm" onclick="showPrint()">🖨 Label</button>
+      <button class="btn btn-danger btn-sm" onclick="confirmResetBin()">✕ Reset</button>
+    </div>
+  </div>
+  <div class="bin-detail-body">
+    <div class="qr-section">
+      <div class="qr-large" id="detail-qr"></div>
+      <div class="qr-info">
+        <h3>Maternity Bin QR Code</h3>
+        <p>Print and place above the bin on the rack. Scanning opens this bin's tracking page directly.</p>
+        <button class="btn btn-primary btn-sm" onclick="showPrint()">Print Label</button>
+      </div>
+    </div>
+    <div class="section-label">Current Counts</div>
+    <div class="stats-row" id="detail-stats"></div>
+    <div class="section-label">Log an Event</div>
+    <div class="action-grid" id="detail-actions"></div>
+    <div class="section-label">Event Log</div>
+    <div class="log-list" id="detail-log"></div>
+  </div>
+</div>
+
+<!-- ===== PRINT ===== -->
+<div id="view-print" class="view">
+  <div class="print-header">
+    <button class="back-btn" style="color:white" onclick="showBinDetail(currentBinId)">← Back</button>
+    <span style="font-family:'Syne',sans-serif;font-weight:700">Print Maternity Rack Label</span>
+    <button class="btn btn-primary btn-sm" style="margin-left:auto" onclick="window.print()">🖨 Print</button>
+  </div>
+  <div class="print-instruction">Trim and laminate. Place above the bin on the maternity rack.</div>
+  <div class="print-label" id="print-label-content"></div>
+</div>
+
+<!-- ── LOG MODAL ── -->
+<div class="modal-overlay" id="modal-log">
+  <div class="modal">
+    <h3 id="log-modal-title">Log Event</h3>
+    <div id="log-modal-body"></div>
+    <div class="form-row">
+      <label class="form-label">Notes (optional)</label>
+      <input class="form-input" id="log-notes" placeholder="Any details…" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-log')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitLog()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ──────────────────────────────────────────
+// RACK CONFIGURATION
+// ──────────────────────────────────────────
+// type: '10S' | '55S' | '50S'
+// 10S  → 3 racks × 30 bins  → tracks: babies pulled
+// 55S  → 5 racks × 18 bins  → tracks: babies pulled
+// 50S  → 3 racks × 32 bins  → tracks: females, babies pulled
+
+const RACK_CONFIG = [
+  // 10S racks (rack numbers 1–3)
+  { rackNum:1, type:'10S', bins:30 },
+  { rackNum:2, type:'10S', bins:30 },
+  { rackNum:3, type:'10S', bins:30 },
+  // 55S racks (rack numbers 4–8)
+  { rackNum:4, type:'55S', bins:18 },
+  { rackNum:5, type:'55S', bins:18 },
+  { rackNum:6, type:'55S', bins:18 },
+  { rackNum:7, type:'55S', bins:18 },
+  { rackNum:8, type:'55S', bins:18 },
+  // 50S racks (rack numbers 9–11)
+  { rackNum:9,  type:'50S', bins:32 },
+  { rackNum:10, type:'50S', bins:32 },
+  { rackNum:11, type:'50S', bins:32 },
+];
+
+const TYPE_META = {
+  '10S': { color:'#f472b6', label:'10S — Small Bins',  desc:'3 Racks · 30 Bins Each · 90 Total', tracks:['babies'] },
+  '55S': { color:'#a78bfa', label:'55S — Medium Bins', desc:'5 Racks · 18 Bins Each · 90 Total', tracks:['babies'] },
+  '50S': { color:'#34d399', label:'50S — Large Bins',  desc:'3 Racks · 32 Bins Each · 96 Total', tracks:['females','babies'] },
+};
+
+const TYPE_ORDER = ['10S','55S','50S'];
+
+// Bin ID format: MR1/10S/B1
+function binId(rackNum, type, binNum) { return `MR${rackNum}/${type}/B${binNum}`; }
+
+// ──────────────────────────────────────────
+// DATA
+// ──────────────────────────────────────────
+let data = JSON.parse(localStorage.getItem('maternityRoom_v1') || 'null') || { bins: {} };
+let currentBinId = null;
+let currentLogType = null;
+let logCounters = {};
+let activeType = '10S';
+let activeRackNum = 1;
+
+function initBins() {
+  let changed = false;
+  RACK_CONFIG.forEach(rc => {
+    for (let b = 1; b <= rc.bins; b++) {
+      const id = binId(rc.rackNum, rc.type, b);
+      if (!data.bins[id]) {
+        data.bins[id] = {
+          id, rackNum: rc.rackNum, type: rc.type, binNum: b,
+          notes: '',
+          females: 0,   // only used by 50S
+          babies: 0,    // all types
+          lastUpdated: null, log: []
+        };
+        changed = true;
+      }
+    }
+  });
+  if (changed) save();
+}
+
+function save() { localStorage.setItem('maternityRoom_v1', JSON.stringify(data)); }
+function getBin(id) { return data.bins[id]; }
+function getRackConfig(rackNum) { return RACK_CONFIG.find(r => r.rackNum === rackNum); }
+
+function now() {
+  return new Date().toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+
+// ──────────────────────────────────────────
+// ROOM SUMMARY
+// ──────────────────────────────────────────
+function renderSummary() {
+  let totalFemales=0, totalBabies=0, activeBins=0;
+  let by = { '10S':{babies:0,active:0}, '55S':{babies:0,active:0}, '50S':{females:0,babies:0,active:0} };
+
+  Object.values(data.bins).forEach(b => {
+    totalBabies += b.babies;
+    totalFemales += b.females||0;
+    const isActive = b.babies > 0 || (b.females||0) > 0;
+    if (isActive) activeBins++;
+    by[b.type].babies += b.babies;
+    if (b.type==='50S') by[b.type].females += b.females||0;
+    if (isActive) by[b.type].active++;
+  });
+
+  document.getElementById('room-summary').innerHTML = `
+    <div class="summary-stat"><div class="val" style="color:var(--c50s)">${totalFemales}</div><div class="lbl">Females (50S)</div></div>
+    <div class="summary-stat"><div class="val" style="color:var(--accent)">${totalBabies}</div><div class="lbl">Babies Pulled</div></div>
+    <div class="summary-stat"><div class="val" style="color:var(--c10s)">${by['10S'].babies}</div><div class="lbl">10S Babies</div></div>
+    <div class="summary-stat"><div class="val" style="color:var(--c55s)">${by['55S'].babies}</div><div class="lbl">55S Babies</div></div>
+    <div class="summary-stat"><div class="val" style="color:var(--c50s)">${by['50S'].babies}</div><div class="lbl">50S Babies</div></div>
+    <div class="summary-stat"><div class="val" style="color:var(--text-dim)">${activeBins}</div><div class="lbl">Active Bins</div></div>
+    <div class="summary-stat"><div class="val" style="color:var(--text-dim)">260</div><div class="lbl">Total Bins</div></div>
+  `;
+}
+
+// ──────────────────────────────────────────
+// TYPE TABS
+// ──────────────────────────────────────────
+function renderTypeTabs() {
+  const tabs = document.getElementById('type-tabs');
+  tabs.innerHTML = '';
+  TYPE_ORDER.forEach(type => {
+    const meta = TYPE_META[type];
+    const active = RACK_CONFIG.filter(r=>r.type===type).reduce((s,r)=>{
+      for(let b=1;b<=r.bins;b++){
+        const bin=data.bins[binId(r.rackNum,type,b)];
+        if(bin&&(bin.babies>0||(bin.females||0)>0))s++;
+      }
+      return s;
+    },0);
+    const btn = document.createElement('button');
+    btn.className = 'type-tab' + (type===activeType?' active':'');
+    btn.style.setProperty('--tab-color', meta.color);
+    btn.innerHTML = `${type} <span class="tab-pill">${active}</span>`;
+    btn.onclick = () => { activeType=type; activeRackNum=RACK_CONFIG.find(r=>r.type===type).rackNum; renderTypeTabs(); renderTypeView(); };
+    tabs.appendChild(btn);
+  });
+}
+
+// ──────────────────────────────────────────
+// TYPE VIEW
+// ──────────────────────────────────────────
+function renderTypeView() {
+  const meta = TYPE_META[activeType];
+  const racksOfType = RACK_CONFIG.filter(r => r.type===activeType);
+  const container = document.getElementById('type-view');
+
+  // type header
+  let html = `
+    <div class="type-section-header">
+      <div class="type-badge" style="--type-color:${meta.color}">${activeType}</div>
+      <div>
+        <div class="type-section-title">${meta.label}</div>
+        <div class="type-section-sub">${meta.desc}</div>
+      </div>
+    </div>
+    <div class="rack-subtabs" id="rack-subtabs">
+  `;
+  racksOfType.forEach(rc => {
+    html += `<button class="rack-subtab${rc.rackNum===activeRackNum?' active':''}" style="--rack-color:${meta.color}" onclick="setActiveRack(${rc.rackNum})">MR${rc.rackNum}</button>`;
+  });
+  html += `</div><div id="active-rack-content"></div>`;
+  container.innerHTML = html;
+
+  renderRackBins();
+}
+
+function setActiveRack(rackNum) {
+  activeRackNum = rackNum;
+  // re-render subtabs active state
+  document.querySelectorAll('.rack-subtab').forEach(btn => {
+    btn.classList.toggle('active', btn.textContent.trim() === `MR${rackNum}`);
+  });
+  renderRackBins();
+}
+
+function renderRackBins() {
+  const rc = getRackConfig(activeRackNum);
+  const meta = TYPE_META[activeType];
+  const col = meta.color;
+  const tracks = meta.tracks;
+
+  // rack totals
+  let rf=0, rb=0, ractive=0;
+  for(let b=1;b<=rc.bins;b++){
+    const bin=data.bins[binId(rc.rackNum,rc.type,b)];
+    rf += bin.females||0; rb += bin.babies||0;
+    if(bin.babies>0||(bin.females||0)>0) ractive++;
+  }
+
+  let html = `
+    <div class="rack-summary-row">
+      ${tracks.includes('females') ? `<div class="rs-stat"><div class="rv" style="color:${col}">${rf}</div><div class="rl">Females</div></div>` : ''}
+      <div class="rs-stat"><div class="rv" style="color:var(--yellow)">${rb}</div><div class="rl">Babies Pulled</div></div>
+      <div class="rs-stat"><div class="rv" style="color:var(--text-dim)">${ractive}</div><div class="rl">Active Bins</div></div>
+      <div class="rs-stat"><div class="rv" style="color:var(--text-dim)">${rc.bins}</div><div class="rl">Total Bins</div></div>
+      <div class="rs-stat"><div class="rv" style="color:var(--text-dim)">MR${rc.rackNum}/${rc.type}</div><div class="rl">Rack ID</div></div>
+    </div>
+    <div class="bin-grid">
+  `;
+
+  for(let b=1; b<=rc.bins; b++){
+    const bin = data.bins[binId(rc.rackNum, rc.type, b)];
+    const hasData = bin.babies>0||(bin.females||0)>0;
+    const opacity = hasData ? '1' : '0.5';
+
+    // stats mini grid — 2 cols for 10S/55S, 3 for 50S (adds females)
+    let statsHtml = '';
+    if(tracks.includes('females')) {
+      statsHtml = `
+        <div class="bin-mini-stats cols3">
+          <div class="bms"><div class="n" style="color:${col}">${bin.females||0}</div><div class="l">Females</div></div>
+          <div class="bms"><div class="n" style="color:var(--yellow)">${bin.babies}</div><div class="l">Babies</div></div>
+          <div class="bms"><div class="n" style="color:var(--text-dim)">${bin.babies+(bin.females||0)}</div><div class="l">Total</div></div>
+        </div>`;
+    } else {
+      statsHtml = `
+        <div class="bin-mini-stats cols2">
+          <div class="bms" style="grid-column:1/-1"><div class="n" style="color:var(--yellow)">${bin.babies}</div><div class="l">Babies Pulled</div></div>
+        </div>`;
+    }
+
+    html += `
+      <div class="bin-card" style="--rc:${col};opacity:${opacity}" onclick="showBinDetail('${bin.id}')">
+        <div class="bin-card-top">
+          <div>
+            <div class="bin-code" style="color:${col}">${bin.id}</div>
+            <div class="bin-species-label">${bin.notes||'Empty'}</div>
+          </div>
+          <div class="qr-thumb" id="qt-${bin.id.replace(/\//g,'-')}"></div>
+        </div>
+        ${statsHtml}
+        <div class="bin-card-footer">
+          <span class="bin-updated">${bin.lastUpdated||'No logs'}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  html += `</div>`;
+  document.getElementById('active-rack-content').innerHTML = html;
+
+  // QR thumbnails for active bins only
+  for(let b=1; b<=rc.bins; b++){
+    const bin = data.bins[binId(rc.rackNum, rc.type, b)];
+    if(bin.babies>0||(bin.females||0)>0){
+      const safeId = bin.id.replace(/\//g,'-');
+      setTimeout(()=>{
+        const el = document.getElementById('qt-'+safeId);
+        if(el) makeQR(el, location.href+'#'+encodeURIComponent(bin.id), 38);
+      }, b*8);
+    }
+  }
+}
+
+// ──────────────────────────────────────────
+// BIN DETAIL
+// ──────────────────────────────────────────
+function showBinDetail(id) {
+  currentBinId = id;
+  const bin = getBin(id);
+  const meta = TYPE_META[bin.type];
+  const col = meta.color;
+  const tracks = meta.tracks;
+
+  document.getElementById('detail-bin-name').textContent = bin.id;
+  document.getElementById('detail-bin-id').textContent =
+    `Maternity Rack ${bin.rackNum} · Bin ${bin.binNum} · ${bin.type} · ${meta.label}`;
+
+  const qrEl = document.getElementById('detail-qr');
+  qrEl.innerHTML = '';
+  setTimeout(()=>makeQR(qrEl, location.href+'#'+encodeURIComponent(bin.id), 100), 60);
+
+  // Stats
+  let statsHtml = '';
+  if(tracks.includes('females')) {
+    statsHtml = `
+      <div class="stat-card"><div class="big" style="color:${col}">${bin.females||0}</div><div class="slabel">Females</div></div>
+      <div class="stat-card"><div class="big" style="color:var(--yellow)">${bin.babies}</div><div class="slabel">Babies Pulled</div></div>
+      <div class="stat-card"><div class="big" style="color:var(--text-dim)">${(bin.females||0)+bin.babies}</div><div class="slabel">Total</div></div>
+    `;
+  } else {
+    statsHtml = `
+      <div class="stat-card"><div class="big" style="color:var(--yellow)">${bin.babies}</div><div class="slabel">Babies Pulled</div></div>
+    `;
+  }
+  document.getElementById('detail-stats').innerHTML = statsHtml;
+
+  // Actions
+  let actionsHtml = '';
+  if(tracks.includes('females')) {
+    actionsHtml += `
+      <button class="action-btn" style="color:${col}" onclick="openLogModal('females')">
+        <div class="action-icon" style="background:rgba(52,211,153,0.15)">♀</div>
+        <div><div class="action-title">Log Females</div><div class="action-sub">Add or remove females</div></div>
+      </button>`;
+  }
+  actionsHtml += `
+    <button class="action-btn" style="color:var(--yellow)" onclick="openLogModal('babies')">
+      <div class="action-icon" style="background:rgba(251,191,36,0.15)">🐣</div>
+      <div><div class="action-title">Log Babies Pulled</div><div class="action-sub">Record babies removed</div></div>
+    </button>
+    <button class="action-btn" style="color:var(--red)" onclick="openLogModal('reset_babies')">
+      <div class="action-icon" style="background:rgba(248,113,113,0.15)">↺</div>
+      <div><div class="action-title">Reset Baby Count</div><div class="action-sub">Start fresh count</div></div>
+    </button>
+  `;
+  document.getElementById('detail-actions').innerHTML = actionsHtml;
+
+  renderLog(bin);
+  showView('view-bin');
+}
+
+function renderLog(bin) {
+  const el = document.getElementById('detail-log');
+  if(!bin.log||bin.log.length===0){
+    el.innerHTML='<div class="empty"><div class="e-icon">📋</div><p>No events logged yet</p></div>'; return;
+  }
+  const colors={females:'var(--c50s)',babies:'var(--yellow)',reset_babies:'var(--red)',setup:'var(--accent)',notes:'var(--text-dim)'};
+  el.innerHTML = [...bin.log].reverse().map(e=>`
+    <div class="log-entry">
+      <div class="log-dot" style="background:${colors[e.type]||'var(--text-dim)'}"></div>
+      <div class="log-content">
+        <div class="log-action">${e.action}</div>
+        ${e.note?`<div class="log-note">${e.note}</div>`:''}
+      </div>
+      <div class="log-time">${e.time}</div>
+    </div>
+  `).join('');
+}
+
+// ──────────────────────────────────────────
+// LOG MODAL
+// ──────────────────────────────────────────
+function openLogModal(type) {
+  currentLogType = type;
+  const bin = getBin(currentBinId);
+  const meta = TYPE_META[bin.type];
+
+  const titles = {
+    females: 'Log Females — ' + bin.id,
+    babies:  'Log Babies Pulled — ' + bin.id,
+    reset_babies: 'Reset Baby Count — ' + bin.id,
+  };
+  document.getElementById('log-modal-title').textContent = titles[type];
+  document.getElementById('log-notes').value = '';
+  logCounters = {};
+
+  let bodyHtml = '';
+
+  if(type === 'females') {
+    logCounters = { femalesAdded:0, femalesRemoved:0 };
+    bodyHtml = `
+      <div class="counter-row">
+        <div><div class="counter-label" style="color:${meta.color}">Females Added</div><div class="counter-sub">Adding females to bin</div></div>
+        <div class="counter-controls">
+          <button class="cnt-btn" onclick="adjustCounter('femalesAdded',-1)">−</button>
+          <div class="counter-val" id="cnt-femalesAdded">0</div>
+          <button class="cnt-btn" onclick="adjustCounter('femalesAdded',1)">+</button>
+        </div>
+      </div>
+      <div class="counter-row">
+        <div><div class="counter-label" style="color:var(--red)">Females Removed</div><div class="counter-sub">Removing females from bin</div></div>
+        <div class="counter-controls">
+          <button class="cnt-btn" onclick="adjustCounter('femalesRemoved',-1)">−</button>
+          <div class="counter-val" id="cnt-femalesRemoved">0</div>
+          <button class="cnt-btn" onclick="adjustCounter('femalesRemoved',1)">+</button>
+        </div>
+      </div>`;
+  } else if(type === 'babies') {
+    logCounters = { babiesPulled:0 };
+    bodyHtml = `
+      <div class="counter-row">
+        <div><div class="counter-label" style="color:var(--yellow)">Babies Pulled</div><div class="counter-sub">Number of babies removed today</div></div>
+        <div class="counter-controls">
+          <button class="cnt-btn" onclick="adjustCounter('babiesPulled',-1)">−</button>
+          <div class="counter-val" id="cnt-babiesPulled">0</div>
+          <button class="cnt-btn" onclick="adjustCounter('babiesPulled',1)">+</button>
+        </div>
+      </div>`;
+  } else if(type === 'reset_babies') {
+    bodyHtml = `<div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;font-size:0.85rem;color:var(--text-dim);margin-bottom:10px;">This will reset the baby count for <strong style="color:var(--text)">${bin.id}</strong> to zero and log the reset. Use this at the start of a new tracking period.</div>`;
+  }
+
+  // Notes field for bin label
+  bodyHtml += `
+    <div class="form-row" style="margin-bottom:0;margin-top:6px">
+      <label class="form-label">Bin Label / Notes</label>
+      <input class="form-input" id="bin-notes-update" placeholder="e.g. Pregnant females, DOB, strain…" value="${bin.notes||''}" />
+    </div>`;
+
+  document.getElementById('log-modal-body').innerHTML = bodyHtml;
+  openModal('modal-log');
+}
+
+function adjustCounter(key, delta) {
+  logCounters[key] = Math.max(0,(logCounters[key]||0)+delta);
+  document.getElementById('cnt-'+key).textContent = logCounters[key];
+}
+
+function submitLog() {
+  const bin = getBin(currentBinId);
+  const notes = document.getElementById('log-notes').value.trim();
+  const notesField = document.getElementById('bin-notes-update');
+  if(notesField&&notesField.value.trim()) bin.notes = notesField.value.trim();
+
+  let parts=[], changed=false;
+
+  if(currentLogType==='females') {
+    const a=logCounters.femalesAdded||0, r=logCounters.femalesRemoved||0;
+    if(a>0){bin.females=(bin.females||0)+a;parts.push(`+${a} female${a>1?'s':''}`);changed=true;}
+    if(r>0){bin.females=Math.max(0,(bin.females||0)-r);parts.push(`−${r} female${r>1?'s':''}`);changed=true;}
+  } else if(currentLogType==='babies') {
+    const p=logCounters.babiesPulled||0;
+    if(p>0){bin.babies+=p;parts.push(`${p} bab${p>1?'ies':'y'} pulled`);changed=true;}
+  } else if(currentLogType==='reset_babies') {
+    const old=bin.babies;
+    bin.babies=0;
+    parts.push(`Baby count reset (was ${old})`);
+    changed=true;
+  }
+
+  if(notesField&&notesField.value.trim()) changed=true;
+  if(!changed){closeModal('modal-log');return;}
+
+  bin.lastUpdated=now();
+  if(parts.length>0){
+    bin.log.push({type:currentLogType,action:parts.join(', '),note:notes||null,time:now()});
+  }
+
+  save();
+  closeModal('modal-log');
+  showBinDetail(currentBinId);
+  renderSummary();
+  toast('Saved ✓');
+}
+
+// ──────────────────────────────────────────
+// RESET BIN
+// ──────────────────────────────────────────
+function confirmResetBin() {
+  const bin = getBin(currentBinId);
+  if(!confirm(`Reset ${bin.id}? This clears all counts and logs.`)) return;
+  const rc = getRackConfig(bin.rackNum);
+  data.bins[currentBinId] = {
+    id:bin.id, rackNum:bin.rackNum, type:bin.type, binNum:bin.binNum,
+    notes:'', females:0, babies:0, lastUpdated:null, log:[]
+  };
+  save();
+  showBinDetail(currentBinId);
+  toast('Bin reset');
+}
+
+// ──────────────────────────────────────────
+// PRINT LABEL
+// ──────────────────────────────────────────
+function showPrint() {
+  const bin = getBin(currentBinId);
+  const meta = TYPE_META[bin.type];
+  const col = meta.color;
+
+  let statsHtml = '';
+  if(meta.tracks.includes('females')) {
+    statsHtml = `
+      <div class="label-stat"><div class="ln">${bin.females||0}</div><div class="ll">Females</div></div>
+      <div class="label-stat"><div class="ln">${bin.babies}</div><div class="ll">Babies</div></div>
+      <div class="label-stat"><div class="ln">${(bin.females||0)+bin.babies}</div><div class="ll">Total</div></div>`;
+  } else {
+    statsHtml = `<div class="label-stat" style="grid-column:1/-1"><div class="ln">${bin.babies}</div><div class="ll">Babies Pulled</div></div>`;
+  }
+
+  document.getElementById('print-label-content').innerHTML = `
+    <div class="label-top">
+      <div>
+        <div class="label-name" style="color:${col}">${bin.id}</div>
+        <div class="label-id">Maternity Rack ${bin.rackNum} · Bin ${bin.binNum}</div>
+        <div class="label-type-badge" style="background:${col}22;color:${col};border:1px solid ${col}44">${bin.type}</div>
+      </div>
+      <div class="label-qr" id="label-qr-render"></div>
+    </div>
+    <div class="label-stats">${statsHtml}</div>
+    <div class="label-footer">
+      <span>${bin.id}</span>
+      <span>Maternity Room</span>
+      <span>${bin.lastUpdated||'—'}</span>
+    </div>
+  `;
+
+  showView('view-print');
+  setTimeout(()=>{
+    const el=document.getElementById('label-qr-render');
+    if(el) makeQR(el, location.href+'#'+encodeURIComponent(bin.id), 88);
+  },80);
+}
+
+// ──────────────────────────────────────────
+// EXPORT CSV
+// ──────────────────────────────────────────
+function exportCSV() {
+  let rows = ['Bin ID,Rack,Type,Bin #,Notes,Females,Babies Pulled,Last Updated'];
+  Object.values(data.bins).forEach(b=>{
+    rows.push([b.id,b.rackNum,b.type,b.binNum,b.notes||'',b.females||0,b.babies,b.lastUpdated||''].join(','));
+  });
+  const blob=new Blob([rows.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='maternity-room-'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click();
+}
+
+// ──────────────────────────────────────────
+// QR
+// ──────────────────────────────────────────
+function makeQR(el, text, size) {
+  el.innerHTML='';
+  try { new QRCode(el,{text,width:size,height:size,correctLevel:QRCode.CorrectLevel.M}); }
+  catch(e){ el.innerHTML=`<div style="width:${size}px;height:${size}px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:8px;color:#666">QR</div>`; }
+}
+
+// ──────────────────────────────────────────
+// VIEWS / MODALS / TOAST
+// ──────────────────────────────────────────
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+function showDashboard() { renderSummary(); renderTypeTabs(); renderTypeView(); showView('view-dashboard'); }
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(o=>{
+  o.addEventListener('click',e=>{ if(e.target===o) o.classList.remove('open'); });
+});
+function toast(msg) {
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// ──────────────────────────────────────────
+// HASH ROUTING (QR scan)
+// ──────────────────────────────────────────
+function checkHash() {
+  const hash = decodeURIComponent(location.hash.slice(1));
+  if(hash && data.bins[hash]){ showBinDetail(hash); return; }
+  showDashboard();
+}
+
+// ── INIT ──
+initBins();
+checkHash();
+window.addEventListener('hashchange', checkHash);
+</script>
+</body>
+</html>
